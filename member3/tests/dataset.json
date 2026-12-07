@@ -1,0 +1,48 @@
+
+[
+    {
+        "id": "Q1",
+        "category": "direct",
+        "question": "When must travel claims be submitted?",
+        "expected_facts": ["15 days", "trip completion"],
+        "expected_citations": ["travel_v2_s4_c1"],
+        "expected_status": "answered"
+    },
+    {
+        "id": "Q2",
+        "category": "direct",
+        "question": "Can I submit travel claims within 30 days?",
+        "expected_facts": ["15 days"],
+        "expected_citations": ["travel_v2_s4_c1"],
+        "expected_status": "answered"
+    },
+    {
+        "id": "Q3",
+        "category": "unanswerable",
+        "question": "What is the employee relocation allowance?",
+        "expected_facts": [],
+        "expected_citations": [],
+        "expected_status": "insufficient_evidence"
+    },
+    {
+        "id": "Q4",
+        "category": "unanswerable",
+        "question": "How many paid leaves do employees receive?",
+        "expected_facts": [],
+        "expected_citations": [],
+        "expected_status": "insufficient_evidence"
+    },
+    {
+        "id": "Q5",
+        "category": "comparison",
+        "question": "What changed in the travel claim deadline?",
+        "doc_a_id": "travel_v1",
+        "doc_b_id": "travel_v2",
+        "expected_facts": ["30 days", "15 days"],
+        "expected_citations": [
+            "travel_v1_s4_c1",
+            "travel_v2_s4_c1"
+        ],
+        "expected_status": "answered"
+    }
+]
