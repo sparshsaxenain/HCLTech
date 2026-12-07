@@ -1,0 +1,32 @@
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Virtual environments
+.venv/
+.bootstrap/
+
+# ChromaDB runtime storage
+data/chroma/
+data/chroma_phase2/
+
+# Uploaded documents
+data/uploads/
+
+# SQLite runtime databases
+data/*.db
+data/*.db-*
+data/*.sqlite3
+data/*.sqlite3-*
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# Phase 3 isolated test databases
+data/phase3_test/
+
+data/seed_documents/
