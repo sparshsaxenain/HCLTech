@@ -1,0 +1,39 @@
+services:
+  api:
+    build: .
+    image: policyassist:local
+    env_file:
+      - ${POLICY_ENV_FILE:-.env}
+    environment:
+      POLICY_SQLITE_PATH: /app/data/policy.db
+      POLICY_CHROMA_PATH: /app/data/chroma
+      POLICY_UPLOAD_PATH: /app/data/uploads
+      HF_HOME: /app/model-cache
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - policy-data:/app/data
+      - model-cache:/app/model-cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  ui:
+    image: policyassist:local
+    command: ["python", "-m", "streamlit", "run", "member1/ui.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false"]
+    environment:
+      POLICY_API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  policy-data:
+  model-cache:

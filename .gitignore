@@ -3,3 +3,8 @@
 __pycache__/
 .pytest_cache/
 *.pyc
+data/
+member2/data/
+member4/chroma_db/
+*.db-wal
+*.db-shm

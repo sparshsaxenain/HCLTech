@@ -1,14 +1,12 @@
 
 from pathlib import Path
+from runtime_config import SQLITE_PATH, CHROMA_DIR, UPLOAD_DIR
 
 # Directory configuration
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 
 SEED_DIR = DATA_DIR / "seed_documents"
-UPLOAD_DIR = DATA_DIR / "uploads"
-CHROMA_DIR = DATA_DIR / "chroma"
-SQLITE_PATH = DATA_DIR / "policy.db"
 
 # File validation
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt"}
@@ -25,21 +23,6 @@ CHUNK_OVERLAP = 35
 COLLECTION_NAME = "policy_chunks"
 TOP_K = 5
 
-
-import os
-
-# Shared runtime configuration
-SQLITE_PATH = Path(
-    os.getenv("POLICY_SQLITE_PATH", str(SQLITE_PATH))
-).resolve()
-
-CHROMA_DIR = Path(
-    os.getenv("POLICY_CHROMA_PATH", str(CHROMA_DIR))
-).resolve()
-
-UPLOAD_DIR = Path(
-    os.getenv("POLICY_UPLOAD_PATH", str(UPLOAD_DIR))
-).resolve()
 
 # Supported metadata values
 APPROVAL_STATUSES = {

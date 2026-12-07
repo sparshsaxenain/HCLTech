@@ -3,8 +3,6 @@ import hashlib
 import re
 from pathlib import Path
 
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_chroma import Chroma
 
 
 # ==========================================
@@ -25,9 +23,6 @@ MAX_DISTANCE = 0.8
 # LOAD EMBEDDING MODEL
 # ==========================================
 
-embedding_model = HuggingFaceEmbeddings(
-    model_name=EMBEDDING_MODEL
-)
 
 
 # ==========================================
@@ -35,6 +30,10 @@ embedding_model = HuggingFaceEmbeddings(
 # ==========================================
 
 def get_vector_store():
+    # Legacy demo store; the application uses member2's shared store.
+    from langchain_huggingface import HuggingFaceEmbeddings
+    from langchain_chroma import Chroma
+    embedding_model = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL)
     return Chroma(
         collection_name=COLLECTION_NAME,
         embedding_function=embedding_model,
@@ -325,3 +324,30 @@ def retrieve_chunks(
         })
 
     return retrieved_chunks
+
+
+def select_approved_documents(documents):
+    """Conservative version selection over authorized registry rows."""
+    families = {}
+    for document in documents:
+        families.setdefault(document["family_id"], []).append(document)
+    selected, warnings = [], []
+    for revisions in families.values():
+        title = revisions[0]["title"]
+        invalid = any(
+            row["approval_status"] not in {"approved", "draft", "superseded"}
+            or version_key(row["version"]) is None
+            for row in revisions
+        )
+        approved = [row for row in revisions if row["approval_status"] == "approved"]
+        statuses = {}
+        for row in revisions:
+            statuses.setdefault(row["version"], set()).add(row["approval_status"])
+        invalid = invalid or any(len(values) > 1 for values in statuses.values())
+        if invalid:
+            warnings.append(f"{title}: incomplete version metadata; excluded from Q&A.")
+        elif len(approved) != 1:
+            warnings.append(f"{title}: expected one approved revision, found {len(approved)}; excluded from Q&A.")
+        else:
+            selected.append(approved[0]["document_id"])
+    return selected, warnings

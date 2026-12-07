@@ -11,6 +11,7 @@ with st.form("ingestion_form"):
     uploaded_file = st.file_uploader("Policy document", type=["pdf", "docx", "txt"])
     title = st.text_input("Document title")
     policy_id = st.text_input("Policy ID")
+    organization = st.text_input("Organization", value="default")
     version = st.text_input("Version", value="unknown")
     effective_date = st.date_input("Effective date", value=None)
     approval_status = st.selectbox(
@@ -34,6 +35,7 @@ if submitted:
         data = {
             "title": title.strip(),
             "policy_id": policy_id.strip(),
+            "organization": organization.strip(),
             "version": version.strip() or "unknown",
             "approval_status": approval_status,
             "visibility": visibility,

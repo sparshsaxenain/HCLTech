@@ -282,13 +282,13 @@ def generate_answer(question, passages, warnings=None):
                 ]
             )
 
-        # Step 9: Return the final response
-        return RAGResponse(
-            status=result.status,
-            answer=result.answer,
-            citations=citations,
-            warnings=warnings + result.warnings
-        )
+    # Clarification requests also need a response (previously returned None).
+    return RAGResponse(
+        status=result.status,
+        answer=result.answer,
+        citations=citations,
+        warnings=warnings + result.warnings
+    )
 
 
 def ask_question(question, user_id, retriever=None):

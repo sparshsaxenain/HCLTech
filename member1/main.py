@@ -2,7 +2,7 @@ import uuid
 
 from typing import Optional, List, Literal
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File, Form
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from member1 import db
 
@@ -101,12 +101,8 @@ def require_auditor(user=Depends(get_current_user)):
 
 
 def retrieve_policy_result(operation, request, user_id, allowed_document_ids, metadata_filter):
-    # TODO Member 3: call the Q&A/comparison pipeline here. Apply metadata_filter
-    # in ChromaDB BEFORE retrieval. Never omit it or expand allowed_document_ids.
-    # Return the agreed result plus retrieval_metadata["retrieved_passages"],
-    # populated by the retriever with chunk_id, document_id, title, version,
-    # section, page and excerpt for EVERY context passage (not LLM-generated data).
-    return None
+    from member1.pipeline import run_policy
+    return run_policy(operation, request, user_id, allowed_document_ids, metadata_filter)
 
 
 def prepare_policy_response(operation, request, user_id, allowed_document_ids):
@@ -118,7 +114,7 @@ def prepare_policy_response(operation, request, user_id, allowed_document_ids):
     else:
         identifiers["document_a_id"] = request.document_a_id
         identifiers["document_b_id"] = request.document_b_id
-    state = "no_documents_qna" if not allowed_document_ids else f"mock_{operation}"
+    state = "no_documents_qna" if not allowed_document_ids else f"unavailable_{operation}"
     result = None
     if allowed_document_ids:
         result = retrieve_policy_result(
@@ -127,6 +123,9 @@ def prepare_policy_response(operation, request, user_id, allowed_document_ids):
         )
     if result is not None:
         state = f"rejected_{operation}"
+        if (isinstance(result, dict) and result.get("status") == "insufficient_evidence"
+                and result.get("retrieved_chunk_ids") == []):
+            state = f"no_evidence_{operation}"
         if isinstance(result, dict):
             fields = {text_field: result.get(text_field), "status": result.get("status"),
                       "citations": result.get("citations", []),
@@ -134,7 +133,10 @@ def prepare_policy_response(operation, request, user_id, allowed_document_ids):
             if operation == "compare":
                 fields["document_a_excerpt"] = result.get("document_a_excerpt")
                 fields["document_b_excerpt"] = result.get("document_b_excerpt")
-            response = response_model(**fields)
+            try:
+                response = response_model(**fields)
+            except ValidationError:
+                response = None
             documents = result.get("document_ids")
             chunks = result.get("retrieved_chunk_ids")
             metadata = result.get("retrieval_metadata")
@@ -188,6 +190,7 @@ def ingest_document_endpoint(
     file: UploadFile = File(...),
     title: str = Form(...),
     policy_id: str = Form(...),
+    organization: str = Form("default"),
     version: str = Form("unknown"),
     effective_date: Optional[str] = Form(None),
     approval_status: str = Form("unknown"),
@@ -202,19 +205,29 @@ def ingest_document_endpoint(
     if approval_status not in ["approved", "draft", "superseded", "unknown"]:
         raise HTTPException(status_code=400, detail="Invalid approval status.")
     metadata = {
-        "title": title,
-        "policy_id": policy_id,
+        "title": title.strip(),
+        "policy_id": policy_id.strip(),
+        "organization": organization.strip(),
         "version": version.strip() or "unknown",
         "effective_date": (effective_date or "").strip() or None,
         "approval_status": approval_status,
         "visibility": visibility,
     }
-    # TODO Member 2: ingest file.file with metadata and user. Preserve visibility
-    # in the authoritative registry AND ChromaDB chunk metadata.
-    return {
-        "status": "mock",
-        "message": "Document upload received. Indexing is not yet connected.",
-    }
+    if not all(metadata[key] for key in ("title", "policy_id", "organization")):
+        raise HTTPException(status_code=400, detail="Title, policy ID and organization are required.")
+    from member2.config import MAX_FILE_SIZE
+    from member2.ingestion import ingest_document
+    content = file.file.read(MAX_FILE_SIZE + 1)
+    if not content or len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="Upload a nonempty file of at most 20 MB.")
+    result = ingest_document(
+        (filename, content), metadata, user["user_id"],
+        authorize_upload=lambda user_id: (db.get_user_by_id(user_id) or {}).get("role") == "admin",
+    )
+    if result["status"] in {"error", "forbidden"}:
+        raise HTTPException(status_code=400 if result["status"] == "error" else 403,
+                            detail=result["message"])
+    return result
 
 
 @app.get("/documents")
@@ -317,15 +330,5 @@ def get_feedback_endpoint(trace_id: uuid.UUID, user=Depends(get_current_user)):
 
 @app.get("/evaluation")
 def evaluation_endpoint(user=Depends(require_auditor)):
-    # TODO: Call Member 4's evaluation function for authorized results.
-    return {
-        "status": "not_evaluated",
-        "total_test_cases": 0,
-        "retrieval_recall_at_k": None,
-        "citation_correctness": None,
-        "grounded_answer_accuracy": None,
-        "abstention_accuracy": None,
-        "version_accuracy": None,
-        "security_leaks": None,
-        "test_results": [],
-    }
+    from member4.evaluation import evaluate_authorized
+    return evaluate_authorized(user["user_id"])

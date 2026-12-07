@@ -8,11 +8,14 @@ from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 
-DB_PATH = Path(__file__).resolve().parent / "policy.db"
+from runtime_config import SQLITE_PATH
+
+DB_PATH = SQLITE_PATH
 SESSION_EXPIRY_HOURS = 8
 
 
 def get_db_connection():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
@@ -253,15 +256,16 @@ def get_user_threads(user_id: int):
 
 # Member 2: replace only this adapter with the authoritative registry lookup.
 def get_document_registry():
-    return []
+    from member2.document_registry import DocumentRegistry
+    return DocumentRegistry(DB_PATH).list_indexed()
 
 
 def get_allowed_visibilities(user_id: int):
     user = get_user_by_id(user_id)
     if user and user["role"] in ["admin", "auditor"]:
-        return ["internal", "restricted"]
+        return ["public", "internal", "restricted"]
     if user and user["role"] == "employee":
-        return ["internal"]
+        return ["public", "internal"]
     return []
 
 
@@ -298,6 +302,22 @@ def can_access_documents(user_id: int, document_ids: list):
 
 
 SAFE_RESPONSES = {
+    "no_evidence_qna": (
+        "No eligible policy evidence was found for this question.",
+        "Check policy approval/version metadata or ask a more specific question.",
+    ),
+    "no_evidence_compare": (
+        "No supporting passages were found for this comparison.",
+        "The selected documents did not provide sufficient evidence.",
+    ),
+    "unavailable_qna": (
+        "No supported answer is available. Check the policy evidence and model configuration.",
+        "The retrieval or generation service could not produce a verified answer.",
+    ),
+    "unavailable_compare": (
+        "No supported comparison is available. Check the policy evidence and model configuration.",
+        "The retrieval or generation service could not produce a verified comparison.",
+    ),
     "mock_qna": (
         "The policy retrieval service is not yet connected.",
         "Mock response: RAG pipeline is not integrated.",

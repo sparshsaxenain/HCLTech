@@ -1,7 +1,8 @@
 import streamlit as st
 import requests
+import os
 
-BASE_URL = "http://localhost:8000"
+BASE_URL = os.getenv("POLICY_API_URL", "http://localhost:8000").rstrip("/")
 
 
 def check_response(response, message):

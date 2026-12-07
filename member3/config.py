@@ -3,13 +3,11 @@ import os
 from pathlib import Path
 from functools import lru_cache
 
-from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI
+import runtime_config  # Load the shared environment before reading model settings.
 
 
 # Load .env from member3 folder
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env")
 
 
 # LLM configuration
@@ -31,9 +29,11 @@ def get_llm():
     if not LLM_MODEL:
         raise ValueError("LLM_MODEL is missing")
 
+    from langchain_google_genai import ChatGoogleGenerativeAI
     return ChatGoogleGenerativeAI(
         model=LLM_MODEL,
         api_key=GOOGLE_API_KEY,
+        temperature=TEMPERATURE,
         max_retries=MAX_RETRIES,
         timeout=120
     )
